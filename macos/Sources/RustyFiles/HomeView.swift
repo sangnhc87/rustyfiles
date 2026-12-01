@@ -331,7 +331,7 @@ final class HomeTile: HoverView {
         let inner = bounds.insetBy(dx: 12, dy: 12)
         switch kind {
         case .folder(let icon):
-            Draw.icon(icon, in: NSRect(x: inner.minX, y: inner.minY, width: 28, height: 28), size: 28, color: p.accent)
+            Vivid.chip(icon, in: NSRect(x: inner.minX, y: inner.minY - 4, width: 36, height: 36), side: 36)
             Draw.text(title, in: NSRect(x: inner.minX, y: inner.minY + 28 + 8, width: inner.width, height: 20), font: Metrics.textSm, color: p.text)
         case .tag(let color):
             let dot = NSRect(x: inner.minX, y: inner.minY + 5, width: 10, height: 10)

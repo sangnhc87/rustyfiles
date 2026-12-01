@@ -258,7 +258,7 @@ extension SettingsContent {
 
     static func advancedRows() -> [SettingsRow] {
         let login = SMAppService.mainApp.status == .enabled
-        return [
+        var rows: [SettingsRow] = [
             .section(String(localized: "Starting and closing")),
             .card(
                 title: String(localized: "Open rustyfiles when you log in"), detail: nil, icon: "power",
@@ -295,6 +295,8 @@ extension SettingsContent {
                 title: String(localized: "Open archives with rustyfiles"),
                 detail: String(localized: "ZIP, 7z and RAR files opened from Finder or other apps open here, like folders."), icon: "archive",
                 control: .buttons([(String(localized: "Make rustyfiles the default"), { ArchiveDefaults.claim() })])),
+        ]
+        rows += [
             .section(String(localized: "Copying")),
             .card(
                 title: String(localized: "Show progress"), detail: nil, icon: "gauge",
@@ -315,6 +317,8 @@ extension SettingsContent {
                 control: .choice(
                     options: [("0", String(localized: "No limit"))] + [5, 10, 20, 50, 100, 200].map { ("\($0)", "\($0) MB/s") },
                     get: { "\(AppSettings.copyLimit)" }, set: { AppSettings.copyLimit = Int($0) ?? 0 })),
+        ]
+        rows += [
             .section(String(localized: "Tools")),
             .card(
                 title: String(localized: "Show “Flatten folder” in the menu"),
@@ -323,6 +327,8 @@ extension SettingsContent {
             .card(
                 title: String(localized: "Performance in the status bar"), detail: String(localized: "How long the folder took to list."), icon: "activity",
                 control: .toggle(get: { AppSettings.performanceInfo }, set: { AppSettings.performanceInfo = $0 })),
+        ]
+        rows += [
             .section(String(localized: "Settings and files")),
             .card(
                 title: String(localized: "Settings file"), detail: nil, icon: "file-cog",
@@ -341,7 +347,8 @@ extension SettingsContent {
                 })])),
             // Developer tools live here now, as on Windows (cc774b1)
             .section(String(localized: "Developer tools")),
-        ] + devRows()
+        ]
+        return rows + devRows()
     }
 }
 

@@ -505,7 +505,8 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         func head(_ c: ListColumn) -> CGFloat { w(c.title, Metrics.textXs) }
         let now = Int64(Date().timeIntervalSince1970 * 1000)
         let day: Int64 = 86_400_000
-        let dates = [400 * day, 59 * 60_000, 23 * 3_600_000, 6 * day].map { ItemDisplay.date(now - $0, style: AppSettings.dateStyle) }
+        let ages: [Int64] = [400 * day, 59 * 60_000, 23 * 3_600_000, 6 * day]
+        let dates = ages.map { ItemDisplay.date(now - $0, style: AppSettings.dateStyle) }
         let dateW = dates.map { w($0) }.max() ?? 0
         let sizes: [UInt64] = [1023, 1023 << 10, 104_752_742, 10_726_932_152, 1023 << 30]
         var sizeW = sizes.map { w(formatSize(bytes: $0)) }.max() ?? 0
@@ -834,6 +835,15 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         adaptLayout(for: url)
         updateMillerColumns()
         if !same { refreshGit() }
+        // another folder fades in instead of snapping
+        if !same && AppSettings.animations {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 0.18
+            let shown: NSScrollView = viewMode == .details || viewMode == .columns ? scroll : tileScroll
+            shown.wantsLayer = true
+            shown.layer?.add(fade, forKey: "folder")
+        }
         let rows = IndexSet(names.compactMap { folder.rowOf(name: $0).map(Int.init) })
         selectRows(rows, scrollToFirst: y == nil)
         if let y {
@@ -2225,6 +2235,41 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         }
     }
 
+    /// ⌥Space: Quick Look over the whole screen, as in Finder.
+    func fullScreenQuickLook() {
+        guard let panel = QLPreviewPanel.shared() else { return }
+        if !(QLPreviewPanel.sharedPreviewPanelExists() && panel.isVisible) { panel.makeKeyAndOrderFront(nil) }
+        DispatchQueue.main.async { panel.enterFullScreenMode(nil, withOptions: nil) }
+    }
+
+    /// Where the file's icon is on screen, so the preview grows out of it and shrinks back
+    /// into it. Zero (a plain fade) when it is scrolled out of sight or inside an archive.
+    func previewPanel(_ panel: QLPreviewPanel!, sourceFrameOnScreenFor item: (any QLPreviewItem)!) -> NSRect {
+        guard archive == nil, AppSettings.animations, let url = item.previewItemURL ?? nil, let folder,
+            let row = folder.rowOf(name: url.lastPathComponent).map(Int.init)
+        else { return .zero }
+        let view: NSView
+        let rect: NSRect
+        if viewMode == .details || viewMode == .columns {
+            guard row < table.numberOfRows, let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? NSTableCellView,
+                let icon = cell.imageView
+            else { return .zero }
+            view = icon
+            rect = icon.bounds
+        } else {
+            guard let cell = tiles.item(at: gridPath(row)) else { return .zero }
+            view = cell.view
+            rect = cell.view.bounds
+        }
+        guard let window = view.window, !view.visibleRect.isEmpty else { return .zero }
+        return window.convertToScreen(view.convert(rect, to: nil))
+    }
+
+    func previewPanel(_ panel: QLPreviewPanel!, transitionImageFor item: (any QLPreviewItem)!, contentRect: UnsafeMutablePointer<NSRect>!) -> Any! {
+        guard let url = item.previewItemURL ?? nil else { return nil }
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }
+
     private func refreshQuickLook() {
         if let archive {
             previewURLs = []
@@ -2275,10 +2320,12 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
     /// Space toggles Quick Look, Enter opens, F2 renames, Backspace goes back and ⌘⌫ / Delete
     /// moves to the Trash, as in the Windows app (on a Mac keyboard). False: not ours.
     func handleKey(_ event: NSEvent) -> Bool {
-        let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        // Caps Lock and the keypad / function flags change nothing here
+        let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting([.capsLock, .numericPad, .function])
         let chars = event.charactersIgnoringModifiers ?? ""
         switch (chars, mods) {
-        case (" ", []): toggleQuickLook()
+        case (" ", []), (" ", [.shift]): toggleQuickLook()
+        case (" ", [.option]): fullScreenQuickLook()
         case ("\r", []), ("\u{3}", []): openSelected()
         case (String(Character(UnicodeScalar(NSF2FunctionKey)!)), _): beginRename()
         case ("\u{7f}", []): onBack?()
@@ -2838,7 +2885,7 @@ final class ProgressCard {
         p.isFloatingPanel = true
         p.backgroundColor = .clear
         p.hasShadow = true
-        let glass = NSGlassEffectView(frame: p.contentView!.bounds)
+        let glass = CompatGlassView(frame: p.contentView!.bounds)
         glass.cornerRadius = 14
         glass.autoresizingMask = [.width, .height]
         let content = NSView(frame: glass.bounds)

@@ -143,7 +143,7 @@ enum AppSettings {
 
     /// The accent colour as "#RRGGBB", or "" for the system's.
     static var accent: String {
-        get { d.string(forKey: "accent") ?? "" }
+        get { d.string(forKey: "accent") ?? "#6C5CE7" }
         set { set(newValue, "accent") }
     }
 

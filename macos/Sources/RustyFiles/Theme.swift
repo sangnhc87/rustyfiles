@@ -60,7 +60,7 @@ struct Palette {
             return Palette(
                 dark: false,
                 windowBg: hex(0xF3F3F3, windowA),
-                contentBg: contentOpaque ? hex(0xFFFFFF) : hex(0xFFFFFF, wash.content),
+                contentBg: contentOpaque ? hex(0xFFFFFF) : hex(0xFFFFFF, 0.70),
                 cardBg: hex(0xF9F9F9),
                 tileBg: hex(0xFFFFFF, 0.70),
                 tileHover: hex(0xF9F9F9, 0.50),
@@ -71,9 +71,9 @@ struct Palette {
                 textTertiary: hex(0x000000, 0.45),
                 accent: accent,
                 accentText: hex(0xFFFFFF),
-                hover: hex(0x000000, 0.04),
+                hover: accent.withAlphaComponent(0.09),
                 pressed: hex(0x000000, 0.07),
-                selection: hex(0x000000, 0.06),
+                selection: accent.withAlphaComponent(0.18),
                 selectionBorder: accent.withAlphaComponent(0.55),
                 tabActive: hex(0xFFFFFF, 0.70),
                 danger: hex(0xC42B1C))
@@ -91,7 +91,7 @@ struct Palette {
         return Palette(
             dark: true,
             windowBg: hex(0x202020, windowA),
-            contentBg: contentOpaque ? hex(0x1E1E1E) : hex(0x141414, wash.content),
+            contentBg: contentOpaque ? hex(0x1E1E1E) : hex(0x14121F, 0.62),
             cardBg: hex(0x2C2C2C),
             tileBg: hex(0xFFFFFF, 0.0512),
             tileHover: hex(0xFFFFFF, 0.0837),
@@ -102,9 +102,9 @@ struct Palette {
             textTertiary: hex(0xFFFFFF, 0.46),
             accent: accent,
             accentText: hex(0x000000, 0.90),
-            hover: hex(0xFFFFFF, 0.06),
+            hover: accent.withAlphaComponent(0.14),
             pressed: hex(0xFFFFFF, 0.10),
-            selection: hex(0xFFFFFF, 0.085),
+            selection: accent.withAlphaComponent(0.26),
             selectionBorder: accent.withAlphaComponent(0.55),
             tabActive: hex(0xFFFFFF, 0.06),
             danger: hex(0xFF99A4))
@@ -387,23 +387,27 @@ enum Icons {
     }
 }
 
-/// A glass lens: the Liquid Glass piece that marks a selection over a glass window (the
-/// sidebar's selected place, the active tab, the round glass behind "+"), where the Windows
-/// app draws HyperGlass lenses. It sits *under* the drawn content, so text stays on top.
+/// The lens that marks a selection and slides to the next one: a gradient capsule under
+/// the drawn content, so text stays on top.
 @MainActor
-final class LensView: NSGlassEffectView {
+final class LensView: NSView {
+    private let cornerRadius: CGFloat
+
     init(cornerRadius: CGFloat) {
-        super.init(frame: .zero)
         self.cornerRadius = cornerRadius
-        style = .clear
-        // live lensing under the pointer and on press (macOS 27)
-        if #available(macOS 27.0, *) { effectIsInteractive = true }
+        super.init(frame: .zero)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .duringViewResize
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
     override var mouseDownCanMoveWindow: Bool { false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        Vivid.selection(in: bounds, radius: min(cornerRadius, bounds.height / 2), accent: Palette.of(self).accent)
+    }
 
     /// Lenses never take clicks; the view above them does.
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -422,8 +426,9 @@ final class LensView: NSGlassEffectView {
             return
         }
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.22
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            ctx.duration = 0.30
+            // a small overshoot, so the lens settles like a spring
+            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.30, 1.25, 0.50, 1.0)
             animator().frame = frame
         }
     }

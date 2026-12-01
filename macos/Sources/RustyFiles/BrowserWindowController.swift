@@ -208,6 +208,9 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         frameView = frame
         root.frame = frame.bounds
         root.autoresizingMask = [.width, .height]
+        let aurora = AuroraView(frame: frame.bounds)
+        aurora.autoresizingMask = [.width, .height]
+        frame.addSubview(aurora)
         frame.addSubview(root)
         window.contentView = frame
         applyMaterial()
@@ -334,7 +337,7 @@ final class BrowserWindowController: NSWindowController, NSWindowDelegate, NSMen
         let view: NSView?
         switch material {
         case .glass:
-            let g = NSGlassEffectView()
+            let g = CompatGlassView()
             g.style = .regular
             g.cornerRadius = Metrics.windowRadius
             view = g

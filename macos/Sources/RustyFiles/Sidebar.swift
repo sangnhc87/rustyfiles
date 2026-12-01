@@ -466,7 +466,6 @@ final class SidebarListView: HoverView {
                 Draw.roundedRect(r, radius: Metrics.radiusSmall, fill: p.hover)
             }
             // px_2, icon 16, gap_2, text_sm
-            let iconColor: NSColor = (item.kind == .home || item.kind == .place || item.kind == .pinned || item.kind == .cloud) ? p.accent : p.textSecondary
             if item.kind == .tag {
                 let dot = NSRect(x: r.minX + 8 + 2, y: r.midY - 6, width: 12, height: 12)
                 if let c = item.color {
@@ -486,7 +485,7 @@ final class SidebarListView: HoverView {
                 Draw.text(item.title, in: NSRect(x: x + 14 + 16 + 8, y: r.minY, width: max(r.maxX - (x + 38) - 4, 0), height: r.height), font: Metrics.textSm, color: p.text)
                 continue
             } else {
-                Draw.icon(item.icon, in: NSRect(x: r.minX + 8, y: r.minY, width: 16, height: r.height), size: 16, color: iconColor)
+                Vivid.chip(item.icon, in: NSRect(x: r.minX + 5, y: r.minY, width: 22, height: r.height))
             }
             // (an ejectable drive's name and bar make room for its eject button)
             let ejectW: CGFloat = item.ejectable ? 22 : 0
