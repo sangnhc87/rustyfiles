@@ -66,5 +66,12 @@ cp "$LUCIDE/../../LICENSE-LUCIDE" "$APP/Contents/Resources/icons/"
 
 # The interface in other languages (macos/Localization/<lang>.json)
 python3 macos/tools/l10n.py macos/Sources/RustyFiles macos/Localization "$APP/Contents/Resources"
+# Sang PDF Studio (its built web files), when they are on this Mac; not part of this repository
+# (its folder: PDF_STUDIO_DIST, or the one line in macos/pdfstudio.local, which git ignores)
+STUDIO="${PDF_STUDIO_DIST-$(cat macos/pdfstudio.local 2>/dev/null || true)}"
+if [ -n "$STUDIO" ] && [ -f "$STUDIO/index.html" ]; then
+    cp -R "$STUDIO" "$APP/Contents/Resources/pdfstudio"
+    echo "==> Sang PDF Studio: $STUDIO"
+fi
 codesign --force --sign - "$APP" >/dev/null
 echo "$APP"

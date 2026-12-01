@@ -1756,6 +1756,35 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         return menu
     }
 
+    /// PDF tools, shown when the selection is all PDFs and pictures.
+    private func addPdfMenu(_ b: MenuBuilder, _ urls: [URL]) {
+        guard !urls.isEmpty, urls.allSatisfy({ PdfTools.isPdf($0) || PdfTools.isImage($0) }) else { return }
+        let pdfs = urls.filter(PdfTools.isPdf)
+        if PdfStudio.folder != nil {
+            b.add("Sửa bằng Sang PDF Studio", "file-text") { PdfStudio.show(urls) }
+        }
+        b.sub("Công cụ PDF", "file-text") { m in
+            let job = { [weak self] (work: @escaping @Sendable () throws -> URL) in
+                self?.run(work) { made in
+                    FileUndo.shared.record(.trash([made]), title: "Công cụ PDF")
+                    self?.reloadSelecting([made.lastPathComponent])
+                }
+            }
+            if urls.count > 1 {
+                // in the order the list shows them
+                m.add("Gộp \(urls.count) tệp thành một PDF", "file-plus") { job { try PdfTools.merge(urls) } }
+            } else if pdfs.isEmpty, let one = urls.first {
+                m.add("Chuyển ảnh thành PDF", "file-plus") { job { try PdfTools.merge([one], name: one.deletingPathExtension().lastPathComponent) } }
+            }
+            if urls.count == 1, let one = pdfs.first {
+                m.add("Tách thành từng trang", "scissors") { job { try PdfTools.split(one) } }
+                m.add("Xoay phải 90°", "rotate-cw") { job { try PdfTools.rotate(one, by: 90) } }
+                m.add("Xoay trái 90°", "undo-2") { job { try PdfTools.rotate(one, by: 270) } }
+                m.add("Xoay 180°", "arrow-left-right") { job { try PdfTools.rotate(one, by: 180) } }
+            }
+        }
+    }
+
     private func itemsMenu() -> NSMenu {
         if TrashBin.contains(url) { return trashItemsMenu(selectedURLs) }
         let b = MenuBuilder()
@@ -1785,6 +1814,7 @@ final class FileListController: NSObject, NSTableViewDataSource, NSTableViewDele
         }
         if hasFiles { b.sub(String(localized: "Open with"), "layout-grid") { MenuActions.openWithMenu(urls, $0) } }
         b.add(String(localized: "Quick Look"), "eye", key: " ", mods: []) { [weak self] in self?.toggleQuickLook() }
+        if archive == nil { addPdfMenu(b, urls) }
         b.separator()
 
         if items.count > 1 && archive == nil {

@@ -21,6 +21,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AppSettings.apply()
         // RF_NOFERRY (development): a second copy of the app must not join the network as this Mac
         if ProcessInfo.processInfo.environment["RF_NOFERRY"] == nil { FerryService.shared.startIfEnabled() }
+        // RF_STUDIO_TEST=file:out.png (development): the PDF studio opens that file, is drawn into a PNG
+        if let spec = ProcessInfo.processInfo.environment["RF_STUDIO_TEST"] {
+            let parts = spec.split(separator: ":", maxSplits: 1).map(String.init)
+            guard parts.count == 2, let studio = PdfStudio.show([URL(fileURLWithPath: parts[0])]) else { exit(2) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8) {
+                studio.web.takeSnapshot(with: nil) { image, _ in
+                    guard let tiff = image?.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { exit(1) }
+                    try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: parts[1]))
+                    exit(0)
+                }
+            }
+            return
+        }
         // RF_SELFTEST (development): copies, moves, undoes and redoes in a scratch folder, prints, quits
         if ProcessInfo.processInfo.environment["RF_SELFTEST"] != nil { return SelfTest.run() }
         // RF_DEMO_MENU=item|background (development): the list's menu opens by itself, to be looked at
